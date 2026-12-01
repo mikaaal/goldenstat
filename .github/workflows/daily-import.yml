@@ -5,8 +5,12 @@ on:
   # Cron i GitHub Actions är alltid UTC, så tiden måste ligga efter 01:00
   # svensk tid även i vintertid (UTC+1) - därav 00:23 och inte tidigare.
   # Ojämn minut för att undvika den värsta kön på hel timme.
+  # GitHub startar schemalagda körningar timmar sent och ibland inte alls,
+  # så 05:23 UTC tar med det som en sen eller utebliven körning missade.
+  # Båda ligger i samma concurrency-grupp och kan inte krocka.
   schedule:
     - cron: '23 0 * * *'
+    - cron: '23 5 * * *'
 
   # Tillåt manuell körning
   workflow_dispatch:
