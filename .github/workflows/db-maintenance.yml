@@ -2,7 +2,7 @@ name: DB Maintenance
 
 # Rena databasuppdateringar utan import: hämta databaserna, kör nya
 # migreringar och eventuellt ett skript (t.ex. namnsammanslagningar),
-# ladda upp de databaser som ändrats och låt Railway deploya.
+# ladda upp de databaser som ändrats och deploya till Railway.
 # Cup Backlog Import använder samma steg via workflow_call.
 on:
   workflow_call:
@@ -47,6 +47,8 @@ permissions:
 jobs:
   maintain:
     runs-on: ubuntu-latest
+    outputs:
+      uploaded: ${{ steps.upload.outputs.uploaded }}
     # Samma grupp som Daily Database Import. Båda laddar upp till db-latest,
     # och körningar som överlappar skriver över varandras databaser. Gruppen
     # ligger på jobbet så att en anropande workflow inte låser sig själv.
@@ -131,6 +133,7 @@ jobs:
           fi
 
       - name: Upload changed databases to GitHub Release
+        id: upload
         if: steps.mode.outputs.dry_run == 'false' && steps.changes.outputs.changed != ''
         env:
           GH_TOKEN: ${{ github.token }}
@@ -140,6 +143,7 @@ jobs:
           # filerna en i taget och en avbruten uppladdning kan lämna en saknad
           gh release upload db-latest $CHANGED --clobber
           echo "✅ Uppladdade: $CHANGED"
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
 
       - name: Commit and push maintenance log
         if: steps.mode.outputs.dry_run == 'false' && steps.changes.outputs.changed != ''
@@ -147,7 +151,6 @@ jobs:
           SCRIPT: ${{ inputs.script }}
           CHANGED: ${{ steps.changes.outputs.changed }}
         run: |
-          # Det är pushen som får Railway att deploya de nya databaserna
           log="import_logs/db_maintenance_$(date -u +%Y%m%d_%H%M%S).json"
           python - "$log" "$RUNNER_TEMP/migrations.txt" <<'EOF'
           import json, os, sys
@@ -177,7 +180,7 @@ jobs:
             sleep 10
           done
           if [ "$pushed" != true ]; then
-            echo "::error::Kunde inte pusha loggen, Railway deployar inte de nya databaserna"
+            echo "::error::Kunde inte pusha loggen"
             exit 1
           fi
 
@@ -225,3 +228,11 @@ jobs:
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Deploya när ändrade databaser har laddats upp, även om pushen av loggen
+  # misslyckades: databaserna ligger redan i releasen
+  deploy:
+    needs: maintain
+    if: ${{ !cancelled() && needs.maintain.outputs.uploaded == 'true' }}
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit

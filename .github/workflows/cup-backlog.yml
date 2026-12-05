@@ -22,5 +22,7 @@ permissions:
 jobs:
   import:
     uses: ./.github/workflows/db-maintenance.yml
+    # RAILWAY_TOKEN ska vidare till deploy-jobbet i DB Maintenance
+    secrets: inherit
     with:
       script: cup_backlog_import.py --minutes ${{ inputs.minutes }}${{ inputs.search && ' --search' || '' }}

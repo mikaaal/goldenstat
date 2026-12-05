@@ -27,6 +27,9 @@ RUN git clone --branch ${RAILWAY_GIT_BRANCH:-main} --single-branch --depth 1 \
 # Ladda ner databaser från GitHub Release. Varje fil kontrolleras mot
 # releasens sha256, eftersom nedladdningsadressen kan ge den förra versionen
 # en stund efter en uppladdning. Se fetch_databases.py.
+# Deploy-id:t är nytt för varje deploy, så databaserna hämtas på nytt även när
+# samma commit deployas igen och Railway annars hade återanvänt lagret.
+ARG RAILWAY_DEPLOYMENT_ID
 RUN python /app/fetch_databases.py /app \
     && echo "Databases downloaded:" && ls -lh /app/*.db
 

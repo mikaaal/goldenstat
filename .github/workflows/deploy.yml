@@ -1,0 +1,92 @@
+name: Deploy to Railway
+
+# Railway deployar inte längre vid varje push till main: autodeploy är
+# avstängt i tjänstens inställningar. Den här workflowen deployar i stället
+# senaste commit på main, antingen manuellt eller anropad av Daily Database
+# Import och DB Maintenance när de har laddat upp nya databaser. Databaserna
+# hämtas när imagen byggs (se fetch_databases.py), så en deploy som startar
+# efter uppladdningen får alltid med dem.
+#
+# Kräver repo-secreten RAILWAY_TOKEN: en projekt-token för miljön production
+# i Railway-projektet.
+on:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      RAILWAY_TOKEN:
+        # Inte required: saknas secreten ska bara deploy-jobbet falla, med
+        # ett begripligt fel, och inte hela den anropande körningen
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # En deploy i taget. Den som väntar läser main först när den startar,
+    # så den får med allt som hunnit pushas.
+    concurrency:
+      group: railway-deploy
+      cancel-in-progress: false
+    timeout-minutes: 30
+    env:
+      SERVICE_ID: f1d5cf1d-999a-4e62-858b-00f0825f4eeb
+      ENVIRONMENT_ID: 8b19f48f-1434-419d-bbec-58df2d80b8c5
+
+    steps:
+      - name: Deploy latest commit on main
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RAILWAY_TOKEN:-}" ]; then
+            echo "::error::Secreten RAILWAY_TOKEN saknas, se kommentaren överst i deploy.yml"
+            exit 1
+          fi
+
+          # Railways publika API. Projekt-tokens skickas i Project-Access-Token.
+          railway() {
+            jq -n --arg q "$1" --argjson v "$2" '{query: $q, variables: $v}' |
+              curl -sS --fail-with-body https://backboard.railway.com/graphql/v2 \
+                -H "Project-Access-Token: $RAILWAY_TOKEN" \
+                -H "Content-Type: application/json" \
+                --data @-
+          }
+
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          echo "🚀 Deployar $sha"
+
+          response=$(railway \
+            'mutation($s: String!, $e: String!, $c: String!) { serviceInstanceDeployV2(serviceId: $s, environmentId: $e, commitSha: $c) }' \
+            "$(jq -n --arg s "$SERVICE_ID" --arg e "$ENVIRONMENT_ID" --arg c "$sha" '{s: $s, e: $e, c: $c}')")
+          if echo "$response" | jq -e '.errors' >/dev/null; then
+            echo "::error::Railway startade ingen deploy"
+            echo "$response"
+            exit 1
+          fi
+          id=$(echo "$response" | jq -r '.data.serviceInstanceDeployV2')
+          echo "Deploy $id startad"
+
+          # Vänta tills bygget och starten är klara, så att körningen blir
+          # röd om deployen misslyckas
+          for attempt in $(seq 1 80); do
+            sleep 15
+            status=$(railway 'query($id: String!) { deployment(id: $id) { status } }' \
+              "$(jq -n --arg id "$id" '{id: $id}')" | jq -r '.data.deployment.status // "?"') || status="?"
+            echo "$(date -u +%H:%M:%S) $status"
+            case "$status" in
+              SUCCESS)
+                echo "✅ $sha är deployad"
+                echo "Deployade \`$sha\` till Railway (deploy \`$id\`)" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+                ;;
+              FAILED|CRASHED|REMOVED|SKIPPED)
+                echo "::error::Deployen slutade med status $status, se bygg- och deploy-loggen i Railway"
+                exit 1
+                ;;
+            esac
+          done
+          echo "::error::Deployen var inte klar efter 20 minuter"
+          exit 1

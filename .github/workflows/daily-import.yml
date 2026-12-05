@@ -50,6 +50,9 @@ permissions:
 jobs:
   import-and-sync:
     runs-on: ubuntu-latest
+    outputs:
+      uploaded: ${{ steps.upload.outputs.uploaded }}
+      updated: ${{ steps.check_changes.outputs.updated }}
 
     steps:
       - name: Checkout repository
@@ -76,6 +79,8 @@ jobs:
             gh release download db-latest --pattern "*.db" --clobber || true
             echo "✅ Databaser hämtade:"
             ls -lh *.db 2>/dev/null || echo "Inga .db-filer hittades"
+            # För att se efter importen om någon databas faktiskt ändrades
+            sha256sum *.db > "$RUNNER_TEMP/before.sha256" 2>/dev/null || true
           else
             echo "⚠️  Ingen release hittades, skapar nya databaser"
           fi
@@ -138,7 +143,19 @@ jobs:
           fi
           echo "changed=$changed" >> $GITHUB_OUTPUT
 
+          # Deploy behövs bara om importen ändrade innehållet i någon databas
+          updated=false
+          for db in *.db; do
+            [ -f "$db" ] || continue
+            if ! grep -qF "$(sha256sum "$db")" "$RUNNER_TEMP/before.sha256" 2>/dev/null; then
+              echo "✏️ $db har ändrats"
+              updated=true
+            fi
+          done
+          echo "updated=$updated" >> $GITHUB_OUTPUT
+
       - name: Upload databases to GitHub Release
+        id: upload
         if: steps.check_changes.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -161,8 +178,9 @@ jobs:
             --clobber
 
           echo "✅ Databaser uppladdade till release db-latest"
+          echo "uploaded=true" >> $GITHUB_OUTPUT
 
-      # Railway auto-deploys via GitHub integration when import logs are pushed below
+      # Railway deployas av jobbet deploy nedan, inte av pushen
 
       - name: Commit and push import logs
         if: steps.check_changes.outputs.changed == 'true'
@@ -189,8 +207,7 @@ jobs:
             echo "Inga ändringar att committa"
           else
             git commit -m "🤖 Daily import $(date +%Y-%m-%d)"
-            # main kan ha flyttats under importen (t.ex. en merge), och det är
-            # pushen som får Railway att deploya de nya databaserna. Rebasa
+            # main kan ha flyttats under importen (t.ex. en merge). Rebasa
             # och försök igen, och låt körningen falla om det ändå inte går.
             # --autostash så att andra filer som importen ändrat inte stoppar
             # rebasen.
@@ -203,7 +220,7 @@ jobs:
               sleep 10
             done
             if [ "$pushed" != true ]; then
-              echo "::error::Kunde inte pusha importloggen, Railway deployar inte de nya databaserna"
+              echo "::error::Kunde inte pusha importloggen"
               exit 1
             fi
           fi
@@ -244,3 +261,13 @@ jobs:
 
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "✅ Import slutförd $(date)" >> $GITHUB_STEP_SUMMARY
+
+  # Deploya när nya databaser har laddats upp. Jobbet ligger i samma
+  # concurrency-grupp som importen, så ingen annan uppladdning kan ske medan
+  # Railway bygger. Det körs även om pushen av loggen misslyckades, eftersom
+  # databaserna redan ligger i releasen.
+  deploy:
+    needs: import-and-sync
+    if: ${{ !cancelled() && needs.import-and-sync.outputs.uploaded == 'true' && needs.import-and-sync.outputs.updated == 'true' }}
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
