@@ -1,5 +1,6 @@
 import re
 import sqlite3
+from db_connection import connect
 from collections import defaultdict
 from flask import Blueprint, request, jsonify
 from database import throw_order_sql
@@ -150,7 +151,7 @@ def _apply_trend(players, trend_data, overall_avg_key, score_key, level_key):
 def get_team_lineup(team_name):
     """Get team lineup prediction based on historical position data"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -371,7 +372,7 @@ def get_team_lineup(team_name):
 def get_team_players(team_name):
     """Get all players who have played for a team"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -661,7 +662,7 @@ def get_team_players(team_name):
 def get_team_doubles_pairs(team_name):
     """Get doubles pair statistics for a team - who played with whom and at which position"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -1006,7 +1007,7 @@ def get_team_doubles_pairs(team_name):
 def get_club_players(club_name):
     """Get all players who have played for any team in a club (across all divisions)"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 

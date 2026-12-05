@@ -1,5 +1,6 @@
 import re
 import sqlite3
+from db_connection import connect
 from datetime import datetime
 from flask import Blueprint, request, jsonify, render_template
 from database import throw_order_sql, individual_doubles_stats, visit_throw_order
@@ -21,7 +22,7 @@ def _parse_match_position(match_name, match_type):
 def get_sub_match_info(sub_match_id):
     """Get basic sub-match information with corrected player names"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -222,7 +223,7 @@ def get_sub_match_player_throws(sub_match_id, player_name):
         player_name = unquote(player_name)
 
         # Handle team disambiguation like "Robban (Balsta)" -> "Robban"
-        with sqlite3.connect(_get_current_db_path()) as temp_conn:
+        with connect(_get_current_db_path()) as temp_conn:
             temp_cursor = temp_conn.cursor()
             temp_cursor.execute("SELECT id FROM players WHERE name = ?", (player_name,))
             is_exact_match = temp_cursor.fetchone() is not None
@@ -230,7 +231,7 @@ def get_sub_match_player_throws(sub_match_id, player_name):
         if '(' in player_name and player_name.endswith(')') and not is_exact_match:
             player_name = player_name.split(' (')[0]
 
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -659,7 +660,7 @@ def get_sub_match_player_throws(sub_match_id, player_name):
 def get_sub_match_match_id(sub_match_id):
     """Get the parent match_id for a sub_match"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -681,7 +682,7 @@ def get_sub_match_match_id(sub_match_id):
 def get_match_legs(match_id):
     """Get detailed leg information for a match"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -750,7 +751,7 @@ def get_match_legs(match_id):
 def get_match_overview(match_id):
     """Get overview of all sub-matches in a series match"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -973,7 +974,7 @@ def get_series_matches():
         season = request.args.get('season')
         division = request.args.get('division')
 
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 

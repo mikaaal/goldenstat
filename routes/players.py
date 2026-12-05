@@ -1,4 +1,5 @@
 import sqlite3
+from db_connection import connect
 from collections import defaultdict, Counter
 from flask import Blueprint, request, jsonify, render_template
 
@@ -24,7 +25,7 @@ def _get_effective_player_ids(cursor, player_name):
 def get_players():
     """API endpoint to get all player names for autocomplete"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -92,7 +93,7 @@ def get_player_stats(player_name):
 
         # Check if this is a contextual player (exists as exact name in database)
         is_contextual_player = False
-        with sqlite3.connect(_get_current_db_path()) as temp_conn:
+        with connect(_get_current_db_path()) as temp_conn:
             temp_cursor = temp_conn.cursor()
             temp_cursor.execute("SELECT id FROM players WHERE name = ?", (player_name,))
             if temp_cursor.fetchone():
@@ -141,7 +142,7 @@ def get_player_detailed_stats(player_name):
         from urllib.parse import unquote
         player_name = unquote(player_name)
 
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -245,7 +246,7 @@ def get_player_throws(player_name):
         from urllib.parse import unquote
         player_name = unquote(player_name)
 
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -688,7 +689,7 @@ def get_player_throws(player_name):
 def get_memorable_matches(player_id):
     """Hamta de tre mest minnesvarda matcherna for en spelare baserat pa pilsnitt, korta set och hoga utgangar"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 

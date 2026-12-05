@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import sqlite3
+from db_connection import connect
 import logging
 from database import DartDatabase
 
@@ -34,7 +35,7 @@ def get_effective_sub_match_query(player_name):
     Returns a WHERE clause that includes both direct matches and mapped sub-matches.
     """
     current_db_path = get_current_db_path()
-    with sqlite3.connect(current_db_path) as conn:
+    with connect(current_db_path) as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT id FROM players WHERE name = ?", (player_name,))
         result = cursor.fetchone()

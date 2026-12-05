@@ -1,4 +1,5 @@
 import sqlite3
+from db_connection import connect
 import os
 from typing import Optional, List, Dict, Any
 
@@ -104,7 +105,7 @@ class DartDatabase:
                     "Utan schema blir databasen en tom fil utan tabeller.",
                     "Kopiera tillbaka archive/docs/database_schema.sql till projektroten.",
                 ]))
-            with sqlite3.connect(self.db_path) as conn:
+            with connect(self.db_path) as conn:
                 # Read and execute schema
                 if os.path.exists(schema_path):
                     with open(schema_path, 'r') as f:
@@ -113,13 +114,13 @@ class DartDatabase:
 
     def ensure_throw_order_column(self):
         """Lagg till sub_match_participants.throw_order om kolumnen saknas"""
-        with sqlite3.connect(self.db_path) as conn:
+        with connect(self.db_path) as conn:
             if not has_throw_order_column(conn):
                 conn.execute("ALTER TABLE sub_match_participants ADD COLUMN throw_order INTEGER")
 
     def get_or_create_team(self, name: str, division: Optional[str] = None) -> int:
         """Get team ID or create new team if it doesn't exist"""
-        with sqlite3.connect(self.db_path) as conn:
+        with connect(self.db_path) as conn:
             cursor = conn.cursor()
             
             # Try to find existing team
@@ -208,7 +209,7 @@ class DartDatabase:
         # Normalisera namnet först för att förhindra case-variation dubletter
         normalized_name = self.normalize_player_name(name)
 
-        with sqlite3.connect(self.db_path) as conn:
+        with connect(self.db_path) as conn:
             cursor = conn.cursor()
 
             # Try to find existing player med normalized namn
@@ -224,7 +225,7 @@ class DartDatabase:
     
     def insert_match(self, match_data: Dict[str, Any]) -> tuple:
         """Insert a new match and return (ID, is_new). Returns (existing_ID, False) if match already exists."""
-        with sqlite3.connect(self.db_path) as conn:
+        with connect(self.db_path) as conn:
             cursor = conn.cursor()
 
             # Check if match already exists based on match_url
@@ -256,7 +257,7 @@ class DartDatabase:
     
     def insert_sub_match(self, sub_match_data: Dict[str, Any]) -> int:
         """Insert a sub-match and return its ID. Returns existing ID if sub-match already exists."""
-        with sqlite3.connect(self.db_path) as conn:
+        with connect(self.db_path) as conn:
             cursor = conn.cursor()
             
             # Check if sub-match already exists based on unique combination
@@ -308,7 +309,7 @@ class DartDatabase:
     
     def insert_sub_match_participant(self, participant_data: Dict[str, Any]):
         """Insert a sub-match participant. Skips if participant already exists."""
-        with sqlite3.connect(self.db_path) as conn:
+        with connect(self.db_path) as conn:
             cursor = conn.cursor()
             
             # Check if participant already exists
@@ -353,7 +354,7 @@ class DartDatabase:
     
     def insert_leg(self, leg_data: Dict[str, Any]) -> int:
         """Insert a leg and return its ID"""
-        with sqlite3.connect(self.db_path) as conn:
+        with connect(self.db_path) as conn:
             cursor = conn.cursor()
             
             cursor.execute("""
@@ -372,7 +373,7 @@ class DartDatabase:
     
     def insert_throw(self, throw_data: Dict[str, Any]):
         """Insert a throw"""
-        with sqlite3.connect(self.db_path) as conn:
+        with connect(self.db_path) as conn:
             cursor = conn.cursor()
 
             cursor.execute("""
@@ -396,7 +397,7 @@ class DartDatabase:
         if not matches:
             return 0.0
 
-        with sqlite3.connect(self.db_path) as conn:
+        with connect(self.db_path) as conn:
             cursor = conn.cursor()
 
             total_score = 0.0
@@ -457,7 +458,7 @@ class DartDatabase:
     
     def get_all_player_ids_for_canonical_name(self, canonical_name: str) -> List[int]:
         """Get all player IDs that map to the same canonical name - simplified for clean database"""
-        with sqlite3.connect(self.db_path) as conn:
+        with connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             
@@ -473,7 +474,7 @@ class DartDatabase:
 
     def get_player_stats(self, player_name: str, season: str = None, division: str = None, team_filter: str = None) -> Dict[str, Any]:
         """Get comprehensive stats for a player with optional filtering, using mappings"""
-        with sqlite3.connect(self.db_path) as conn:
+        with connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             

@@ -1,4 +1,5 @@
 import sqlite3
+from db_connection import connect
 from datetime import datetime, timedelta
 from flask import Blueprint, request, jsonify, render_template
 
@@ -38,7 +39,7 @@ def get_current_season(db_path=None):
     igenom automatiskt nar de forsta matcherna importerats.
     """
     try:
-        with sqlite3.connect(db_path or _get_current_db_path()) as conn:
+        with connect(db_path or _get_current_db_path()) as conn:
             row = conn.execute("""
                 SELECT season
                 FROM matches
@@ -102,7 +103,7 @@ def get_last_import():
 def get_divisions():
     """API endpoint to get all divisions for current season"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             cursor = conn.cursor()
 
             # Get current season (most recent)
@@ -179,7 +180,7 @@ def get_divisions():
 def get_leagues():
     """Get available leagues and seasons"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             cursor = conn.cursor()
 
             # Get distinct seasons and divisions
@@ -215,7 +216,7 @@ def get_leagues():
 def get_overview():
     """Get database overview statistics"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             cursor = conn.cursor()
 
             # Get query parameters for filtering
@@ -308,7 +309,7 @@ def get_top_stats():
             return cached
 
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -480,7 +481,7 @@ def get_weekly_stats():
             return cached
 
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -748,7 +749,7 @@ def get_available_weeks():
     try:
         league = request.args.get('league', '')
 
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -870,7 +871,7 @@ def get_available_weeks():
 def get_teams():
     """API endpoint to get all team names with season info for autocomplete"""
     try:
-        with sqlite3.connect(_get_current_db_path()) as conn:
+        with connect(_get_current_db_path()) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
