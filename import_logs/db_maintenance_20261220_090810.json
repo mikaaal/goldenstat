@@ -1,0 +1,12 @@
+{
+  "ran_at": "2026-12-20T09:08:10+00:00",
+  "commit": "7457f5323b6bed2bae9505d840d4c191183cf4ee",
+  "run_id": "50605620511",
+  "script": "",
+  "changed_databases": [
+    "cups.db"
+  ],
+  "migrations": [
+    "[MIGRATIONS] Kör 013_cea_hoijer_names.sql på cups.db..."
+  ]
+}
